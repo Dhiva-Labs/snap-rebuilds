@@ -1,0 +1,177 @@
+name: Rebuild snaps
+
+# Rebuilds every released Dhiva Labs snap from the commit its live revision
+# was built from (snaps.json), so the Ubuntu packages staged into it pick up
+# the archive's security updates. Nothing in the apps changes: same commit,
+# same version, new revision.
+#
+# The weekly run compares the staged packages of each new build with the live
+# revision's manifest and uploads only when they differ. A manual run can
+# limit the snaps, force the upload, or only build.
+
+on:
+  schedule:
+    - cron: '30 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      snaps:
+        description: Snap names, comma separated (empty = all in snaps.json)
+        required: false
+        default: ''
+      publish:
+        description: 'auto: upload when staged packages changed; force: always upload; no: build only'
+        required: true
+        default: auto
+        type: choice
+        options: [auto, force, 'no']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rebuild-snaps
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: plan
+        env:
+          ONLY: ${{ inputs.snaps }}
+        run: |
+          matrix=$(jq -c --arg only "$ONLY" '
+            ($only | split(",") | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != ""))) as $want
+            | [ .[] | select(($want | length) == 0 or (.snap as $s | $want | index($s)))
+                | . as $e | .arches[]
+                | $e + { arch: ., runner: (if . == "arm64" then "ubuntu-24.04-arm" else "ubuntu-24.04" end),
+                         prebuild: ($e.prebuild // "") } | del(.arches) ]
+            | { include: . }' snaps.json)
+          echo "$matrix" | jq .
+          [ "$(echo "$matrix" | jq '.include | length')" -gt 0 ] || { echo "::error::no snaps matched '$ONLY'"; exit 1; }
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: ${{ matrix.snap }} ${{ matrix.arch }}
+    needs: plan
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: rebuild
+
+      # Full history: some snaps read it (git rev-parse, source-commit).
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ matrix.repo }}
+          ref: ${{ matrix.ref }}
+          path: src
+          fetch-depth: 0
+          persist-credentials: false
+
+      - if: matrix.prebuild == 'flutter-bundle'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - if: matrix.prebuild != ''
+        run: bash rebuild/prebuild/${{ matrix.prebuild }}.sh "$GITHUB_WORKSPACE/src" "${{ matrix.path }}"
+
+      - uses: snapcore/action-build@v1
+        id: build
+        with:
+          path: src/${{ matrix.path }}
+          build-info: true
+
+      - name: Check the snap and compare it with the live revision
+        id: check
+        env:
+          SNAP_FILE: ${{ steps.build.outputs.snap }}
+          SNAP_NAME: ${{ matrix.snap }}
+          ARCH: ${{ matrix.arch }}
+          VERSION: ${{ matrix.version }}
+          CHANNELS: ${{ matrix.channels }}
+        run: |
+          set -euo pipefail
+          command -v unsquashfs > /dev/null || sudo apt-get install -y squashfs-tools
+          case "$SNAP_FILE" in *_"$ARCH".snap) ;; *) echo "::error::unexpected file $SNAP_FILE"; exit 1 ;; esac
+
+          out="$RUNNER_TEMP/out"; mkdir -p "$out"
+          unsquashfs -q -d "$RUNNER_TEMP/new" "$SNAP_FILE" meta/snap.yaml snap/manifest.yaml
+          built=$(grep -m1 '^version:' "$RUNNER_TEMP/new/meta/snap.yaml" | cut -d' ' -f2- | tr -d "'\"")
+          case "$built" in "$VERSION"|"$VERSION"+*) ;; *) echo "::error::built $built, expected $VERSION"; exit 1 ;; esac
+
+          pkgs() { awk '/^primed-stage-packages:/{f=1;next} f&&/^- /{print $2;next} f{exit}' "$1" | sort -u; }
+          pkgs "$RUNNER_TEMP/new/snap/manifest.yaml" > "$out/new-packages.txt"
+
+          channel="latest/${CHANNELS%%,*}"
+          changed=true
+          if (cd "$RUNNER_TEMP" && snap download "$SNAP_NAME" --channel="$channel" --basename=live > /dev/null) \
+             && unsquashfs -q -d "$RUNNER_TEMP/live" "$RUNNER_TEMP/live.snap" snap/manifest.yaml 2> /dev/null \
+             && [ -f "$RUNNER_TEMP/live/snap/manifest.yaml" ]; then
+            pkgs "$RUNNER_TEMP/live/snap/manifest.yaml" > "$out/live-packages.txt"
+            if diff -u "$out/live-packages.txt" "$out/new-packages.txt" > "$out/packages.diff"; then
+              changed=false
+            fi
+          else
+            echo "The live revision in $channel has no build manifest; treating it as outdated." > "$out/packages.diff"
+          fi
+          echo "$changed" > "$out/changed"
+          cp "$SNAP_FILE" "$out/"
+
+          {
+            echo "### $SNAP_NAME $ARCH: $built (staged packages changed: $changed)"
+            echo '```diff'; head -n 80 "$out/packages.diff"; echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snap-${{ matrix.snap }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: error
+          retention-days: 30
+
+  # Separate job: the Store token is never in a job that runs app build code.
+  publish:
+    name: publish ${{ matrix.snap }} ${{ matrix.arch }}
+    needs: [plan, build]
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || inputs.publish != 'no') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    env:
+      SNAPCRAFT_STORE_CREDENTIALS: ${{ secrets.SNAPCRAFT_STORE_CREDENTIALS }}
+    steps:
+      - uses: actions/download-artifact@v4
+        id: dl
+        continue-on-error: true
+        with:
+          name: snap-${{ matrix.snap }}-${{ matrix.arch }}
+          path: out
+
+      - name: Upload to the Snap Store
+        env:
+          FORCE: ${{ inputs.publish == 'force' }}
+          CHANNELS: ${{ matrix.channels }}
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.dl.outcome }}" != success ]; then
+            echo "::warning::no build for ${{ matrix.snap }} ${{ matrix.arch }}; nothing to publish"; exit 0
+          fi
+          if [ -z "$SNAPCRAFT_STORE_CREDENTIALS" ]; then
+            echo "::notice::SNAPCRAFT_STORE_CREDENTIALS is not set; the snap is kept as an artifact only"; exit 0
+          fi
+          if [ "$(cat out/changed)" != true ] && [ "$FORCE" != true ]; then
+            echo "Staged packages unchanged; not uploading."; exit 0
+          fi
+          sudo snap install snapcraft --classic
+          snapcraft upload --release="$CHANNELS" out/*.snap
