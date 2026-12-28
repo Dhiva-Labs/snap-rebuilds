@@ -11,5 +11,5 @@
   { "snap": "mockstudio",        "repo": "Dhiva-Labs/Mock_studio",       "ref": "ee714374f92498f4903d5655bbf35b07a9434d6a", "version": "1.2.0",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
   { "snap": "nearshare",         "repo": "Dhiva-Labs/NearShare",         "ref": "64de0e2b9feced2cd936279a08913e2e2fb05c75", "version": "1.1.0",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
   { "snap": "rover-explorer",    "repo": "Dhiva-Labs/rover_explorer",    "ref": "ca9d69821fbfa5a3cdd244e0eb335dcd55219aa3", "version": "1.0.0",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
-  { "snap": "secureshellgo",     "repo": "Dhiva-Labs/SecureShellGo",     "ref": "d78b0bfa521c29d875f4db9716345eaa329e0e90", "version": "1.10.0", "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" }
+  { "snap": "secureshellgo",     "repo": "Dhiva-Labs/SecureShellGo",     "ref": "107bf106d725dbc28811d3085e7d682cc3b14072", "version": "1.10.2", "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" }
 ]
