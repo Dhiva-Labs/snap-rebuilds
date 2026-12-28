@@ -9,7 +9,7 @@
   { "snap": "hopwyn",            "repo": "Dhiva-Labs/hopwyn",            "ref": "9ecc54c0a9b7974f13b2045fa5b5f8a5c34ff1ce", "version": "0.3.1",  "path": ".",               "arches": ["amd64"],          "channels": "edge" },
   { "snap": "luna-media-player", "repo": "Dhiva-Labs/Luna-Media-Player", "ref": "81701dbcccae507057ef7ed70d99aeac4fd2f0d7", "version": "1.0.0",  "path": "linux/packaging", "arches": ["amd64"],          "channels": "stable", "prebuild": "flutter-bundle" },
   { "snap": "mockstudio",        "repo": "Dhiva-Labs/Mock_studio",       "ref": "ee714374f92498f4903d5655bbf35b07a9434d6a", "version": "1.2.0",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
-  { "snap": "nearshare",         "repo": "Dhiva-Labs/NearShare",         "ref": "64de0e2b9feced2cd936279a08913e2e2fb05c75", "version": "1.1.0",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
+  { "snap": "nearshare",         "repo": "Dhiva-Labs/NearShare",         "ref": "5e8e20c651ec538210077a9933cd880b4cda8987", "version": "1.2.0",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
   { "snap": "rover-explorer",    "repo": "Dhiva-Labs/rover_explorer",    "ref": "ca9d69821fbfa5a3cdd244e0eb335dcd55219aa3", "version": "1.0.0",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
   { "snap": "secureshellgo",     "repo": "Dhiva-Labs/SecureShellGo",     "ref": "107bf106d725dbc28811d3085e7d682cc3b14072", "version": "1.10.2", "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" }
 ]
