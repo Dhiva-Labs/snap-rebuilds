@@ -1,5 +1,5 @@
 [
-  { "snap": "adb-deck",          "repo": "Dhiva-Labs/DroidDeck",         "ref": "9aa197e8781874144d6aec3ef96ea32148a5b51f", "version": "1.0.4",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
+  { "snap": "adb-deck",          "repo": "Dhiva-Labs/DroidDeck",         "ref": "d315a1061a1476eac461e72686683c712c00ef96", "version": "1.1.1",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
   { "snap": "apiworkbench",      "repo": "Dhiva-Labs/ApiWorkbench",      "ref": "854b1f0f44261efe3b5ccd194cab2e5a962593b3", "version": "1.6.0",  "path": ".",               "arches": ["amd64", "arm64"], "channels": "stable" },
   { "snap": "branchpilot",       "repo": "Dhiva-Labs/BranchPilot",       "ref": "a6fdb5d353af7385ffc2143bbe95e5ed5b12d095", "version": "1.0.0",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
   { "snap": "clouddrop",         "repo": "Dhiva-Labs/CloudDrop",         "ref": "d4c00997c1eeaf7f46c93841f93ab04f18e7d6a7", "version": "0.3.1",  "path": ".",               "arches": ["amd64"],          "channels": "stable" },
