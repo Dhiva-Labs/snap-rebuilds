@@ -29,6 +29,9 @@ Update its entry in `snaps.json` in the same change:
 - `version`: the version in its snapcraft.yaml. The build fails if they
   disagree, which catches a wrong `ref`.
 
+CloudDrop is not in the list: its snap needs a build file that this workflow does
+not have, so it is built and released by hand.
+
 For a new snap, add an entry with these fields:
 
 - `path`: the folder that holds `snap/snapcraft.yaml`.
